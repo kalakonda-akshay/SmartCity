@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartCity - Masterpiece</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.1.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root { --primary: #4361ee; --dark: #1b3a61; --bg: #f8faff; --glass: rgba(255,255,255,0.9); }
+        body { font-family: 'Poppins', sans-serif; background: #e2e8f0; margin: 0; padding: 0; display: flex; justify-content: center; height: 100vh; overflow: hidden; }
+        
+        .app-container { width: 100%; max-width: 450px; height: 100vh; background: var(--bg); display: flex; flex-direction: column; position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.2); }
+        
+        /* Premium Header */
+        header { background: var(--dark); color: white; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        /* Language Bar */
+        .lang-bar { display: flex; justify-content: space-around; padding: 12px; background: white; border-bottom: 1px solid #eee; }
+        .lang-btn { border: none; background: #f1f3f5; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        .lang-btn.active { background: var(--primary); color: white; }
+
+        /* Grid */
+        .dashboard-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 15px; overflow-y: auto; flex-grow: 1; }
+        .grid-item { background: white; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 10px; box-shadow: 0 8px 20px rgba(0,0,0,0.03); cursor: pointer; border: 1px solid #f0f0f0; transition: 0.2s; }
+        .grid-item:active { transform: scale(0.95); background: #f8f9ff; }
+        .grid-item i { font-size: 38px; color: var(--primary); margin-bottom: 15px; }
+        .grid-item span { font-size: 13px; font-weight: 600; color: #444; }
+
+        /* Sections */
+        .section { position: absolute; inset: 0; top: 110px; bottom: 70px; background: var(--bg); z-index: 100; padding: 20px; overflow-y: auto; display: none; animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        /* Components */
+        .reward-card { background: white; border-radius: 20px; padding: 15px; margin-bottom: 15px; display: flex; align-items: center; justify-content: space-between; border: 1px solid #eee; }
+        .reward-card img { width: 50px; }
+        .btn-redeem { background: #06d6a0; padding: 8px 15px; font-size: 12px; width: auto; border-radius: 10px; }
+        
+        /* Camera */
+        #webcam { width: 100%; border-radius: 25px; background: #000; height: 280px; object-fit: cover; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        
+        /* Bottom Nav */
+        .bottom-nav { background: white; display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #eee; }
+        .nav-item { color: #aaa; text-align: center; font-size: 10px; cursor: pointer; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item i { font-size: 24px; display: block; margin-bottom: 3px; }
+
+        input, select, button, textarea { width: 100%; padding: 15px; margin: 10px 0; border-radius: 15px; border: 1px solid #ddd; font-family: inherit; }
+        button { background: var(--primary); color: white; border: none; font-weight: bold; cursor: pointer; }
+
+        .hidden { display: none !important; }
+        .auth-overlay { position: absolute; inset: 0; background: white; z-index: 2000; padding: 50px 30px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div id="auth-ui" class="auth-overlay">
+        <div style="font-size: 60px; color: var(--primary); margin-bottom: 20px;"><i class="fa-solid fa-mountain-city"></i></div>
+        <h2 id="ui-welcome">Welcome to SmartCity</h2>
+        <input type="text" id="phone" value="+919390093424">
+        <div id="recaptcha-container"></div>
+        <button onclick="sendOTP()" id="ui-btn-otp">Get OTP</button>
+        <div id="verify-ui" class="hidden">
+            <input type="text" id="otp" placeholder="6-digit code">
+            <select id="role">
+                <option value="citizen" id="ui-role-cit">Citizen</option>
+                <option value="municipality" id="ui-role-muni">Municipality</option>
+                <option value="ngo" id="ui-role-ngo">NGO Volunteer</option>
+            </select>
+            <button onclick="verifyLogin()" id="ui-btn-login">Login</button>
+        </div>
+    </div>
+
+    <header>
+        <i class="fa-solid fa-bars" onclick="goHome()"></i>
+        <h3 id="ui-header">Dashboard</h3>
+        <i class="fa-solid fa-bell"></i>
+    </header>
+
+    <div class="lang-bar">
+        <button class="lang-btn active" onclick="setLang('en', this)">English</button>
+        <button class="lang-btn" onclick="setLang('te', this)">తెలుగు</button>
+        <button class="lang-btn" onclick="setLang('hi', this)">हिन्दी</button>
+        <button class="lang-btn" onclick="setLang('ta', this)">தமிழ்</button>
+        <button class="lang-btn" onclick="setLang('ml', this)">മലയാളം</button>
+    </div>
+
+    <div id="section-grid" class="dashboard-grid">
+        <div class="grid-item" onclick="openSection('report', 'Grievance')"><i class="fa-solid fa-camera"></i><span id="m-gri">Grievance</span></div>
+        <div class="grid-item" onclick="openSection('status')"><i class="fa-solid fa-list-check"></i><span id="m-sta">Status</span></div>
+        <div class="grid-item" onclick="openSection('report', 'Stray Dog')"><i class="fa-solid fa-dog"></i><span id="m-dog">Stray Dog</span></div>
+        <div class="grid-item" onclick="openSection('report', 'Excess Food')"><i class="fa-solid fa-bowl-food"></i><span id="m-foo">Food NGO</span></div>
+        <div class="grid-item" onclick="openSection('rewards')"><i class="fa-solid fa-gift"></i><span id="m-rew">Reward Store</span></div>
+        <div class="grid-item" onclick="openSection('news')"><i class="fa-solid fa-newspaper"></i><span id="m-new">News</span></div>
+    </div>
+
+    <div id="sec-rewards" class="section">
+        <h3 id="ui-store-title">Reward Store</h3>
+        <p>Available Points: <b style="color:var(--primary)" id="store-pts">0</b> ⭐</p>
+        <div class="reward-card">
+            <span>RTC Bus Pass (Monthly)</span>
+            <button class="btn-redeem">500 Pts</button>
+        </div>
+        <div class="reward-card">
+            <span>Electricity Bill - 10% Off</span>
+            <button class="btn-redeem">1000 Pts</button>
+        </div>
+        <div class="reward-card">
+            <span>Free Health Checkup</span>
+            <button class="btn-redeem">300 Pts</button>
+        </div>
+        <button onclick="goHome()" style="background:#6c757d">Back</button>
+    </div>
+
+    <div id="sec-report" class="section">
+        <h4 id="report-type-name">Report</h4>
+        <div id="gri-selector" class="hidden">
+            <select id="issue-dropdown">
+                <option value="Pothole">🚧 Pothole</option>
+                <option value="Street Light">💡 Street Light</option>
+                <option value="Water Leakage">💧 Water Leakage</option>
+                <option value="Sewage">🚱 Sewage</option>
+            </select>
+        </div>
+        <video id="webcam" autoplay playsinline></video>
+        <button onclick="capture()" style="background:#ff9f1c; margin-top:15px;">CAPTURE & REPORT</button>
+        <button onclick="goHome()" style="background:#6c757d">Cancel</button>
+    </div>
+
+    <div id="sec-status" class="section">
+        <h3 id="ui-history">Complaint Status</h3>
+        <div id="status-feed"></div>
+        <button onclick="goHome()" style="background:#6c757d; margin-top:20px;">Back</button>
+    </div>
+
+    <div id="sec-profile" class="section">
+        <h3>My Account</h3>
+        <div class="reward-card"><b>Points:</b> <span id="u-pts">0</span></div>
+        <div class="reward-card"><b>Phone:</b> <span id="u-phone">---</span></div>
+        <button onclick="goHome()" style="background:#6c757d; margin-top:20px;">Back</button>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="goHome()"><i class="fa-solid fa-house"></i><span id="nav-h">Home</span></div>
+        <div class="nav-item" onclick="openSection('news')"><i class="fa-solid fa-bullhorn"></i><span id="nav-a">Alerts</span></div>
+        <div class="nav-item" onclick="openSection('profile')"><i class="fa-solid fa-user"></i><span id="nav-p">Profile</span></div>
+        <div class="nav-item" onclick="location.reload()"><i class="fa-solid fa-power-off"></i><span id="nav-l">Logout</span></div>
+    </div>
+</div>
+
+<canvas id="canvas" class="hidden"></canvas>
+
+<script>
+    const dictionary = {
+        en: { head: "Dashboard", welcome: "Welcome", gri: "Grievance", sta: "Status", dog: "Stray Dog", foo: "Food NGO", rew: "Rewards", new: "News", opt: "Get OTP", log: "Login", h: "Home", a: "Alerts", p: "Profile", l: "Logout" },
+        te: { head: "డ్యాష్‌బోర్డ్", welcome: "స్వాగతం", gri: "సమస్యలు", sta: "స్థితి", dog: "వీధి కుక్కలు", foo: "ఆహారం", rew: "బహుమతులు", new: "వార్తలు", opt: "OTP పొందండి", log: "లాగిన్", h: "హోమ్", a: "అలెర్ట్స్", p: "ప్రొఫైల్", l: "లాగౌట్" }
+    };
+
+    function setLang(l, b) {
+        document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
+        b.classList.add('active');
+        const d = dictionary[l] || dictionary.en;
+        document.getElementById('ui-header').innerText = d.head;
+        document.getElementById('ui-welcome').innerText = d.welcome;
+        document.getElementById('m-gri').innerText = d.gri;
+        document.getElementById('m-sta').innerText = d.sta;
+        document.getElementById('m-dog').innerText = d.dog;
+        document.getElementById('m-foo').innerText = d.foo;
+        document.getElementById('m-rew').innerText = d.rew;
+        document.getElementById('m-new').innerText = d.new;
+        document.getElementById('ui-btn-otp').innerText = d.opt;
+        document.getElementById('ui-btn-login').innerText = d.log;
+        document.getElementById('nav-h').innerText = d.h;
+        document.getElementById('nav-a').innerText = d.a;
+        document.getElementById('nav-p').innerText = d.p;
+        document.getElementById('nav-l').innerText = d.l;
+    }
+
+    // FIREBASE
+    const firebaseConfig = {
+        apiKey: "AIzaSyCpo8852HbNDzW0mHOrPyq-rREtg1_5w9I",
+        authDomain: "smart-city-479f8.firebaseapp.com",
+        databaseURL: "https://smart-city-479f8-default-rtdb.firebaseio.com", 
+        projectId: "smart-city-479f8",
+        storageBucket: "smart-city-479f8.firebasestorage.app",
+        messagingSenderId: "327909589285",
+        appId: "1:327909589285:web:6cc3048f3579a1252a5acc"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+    let confirmation, stream, userRole = "citizen", activeCategory = "";
+
+    window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'normal' });
+
+    function sendOTP() {
+        auth.signInWithPhoneNumber(document.getElementById('phone').value, window.recaptchaVerifier).then(res => {
+            confirmation = res;
+            document.getElementById('verify-ui').classList.remove('hidden');
+            document.getElementById('ui-btn-otp').classList.add('hidden');
+        });
+    }
+
+    function verifyLogin() {
+        userRole = document.getElementById('role').value;
+        const ph = document.getElementById('phone').value.replace('+', '');
+        confirmation.confirm(document.getElementById('otp').value).then(() => {
+            document.getElementById('auth-ui').classList.add('hidden');
+            document.getElementById('u-phone').innerText = ph;
+            db.ref('users/'+ph+'/points').on('value', s => {
+                const p = s.val() || 0;
+                document.getElementById('u-pts').innerText = p;
+                document.getElementById('store-pts').innerText = p;
+            });
+        });
+    }
+
+    async function openSection(name, cat) {
+        goHome();
+        document.getElementById('section-grid').style.display = 'none';
+        document.getElementById('sec-' + name).style.display = 'block';
+        if(name === 'report') {
+            activeCategory = cat;
+            document.getElementById('gri-selector').style.display = (cat==='Grievance')?'block':'none';
+            stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+            document.getElementById('webcam').srcObject = stream;
+        }
+        if(name === 'status') loadStatus();
+    }
+
+    function goHome() {
+        if(stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+        document.querySelectorAll('.section').forEach(s => s.style.display = 'none');
+        document.getElementById('section-grid').style.display = 'grid';
+    }
+
+    function capture() {
+        const c = document.getElementById('canvas');
+        c.width = 400; c.height = 300;
+        c.getContext('2d').drawImage(document.getElementById('webcam'), 0, 0, 400, 300);
+        const type = (activeCategory==='Grievance') ? document.getElementById('issue-dropdown').value : activeCategory;
+        db.ref('reports').push({
+            img: c.toDataURL('image/jpeg', 0.5), type: type, citizen: document.getElementById('u-phone').innerText, status: "pending", time: Date.now()
+        }).then(() => { alert("Reported!"); goHome(); });
+    }
+
+    function loadStatus() {
+        const feed = document.getElementById('status-feed');
+        const ph = document.getElementById('u-phone').innerText;
+        db.ref('reports').on('value', snap => {
+            feed.innerHTML = "";
+            snap.forEach(child => {
+                const v = child.val();
+                let can = (userRole==='citizen' && v.citizen===ph) || (userRole==='municipality' && v.type!=='Excess Food') || (userRole==='ngo' && v.type==='Excess Food');
+                if(can) {
+                    feed.innerHTML += `<div class="reward-card"><img src="${v.img}" style="width:70px; border-radius:10px;"><b>${v.type}</b> - ${v.status}
+                    ${(userRole!=='citizen' && v.status==='pending') ? `<button onclick="resolve('${child.key}','${v.citizen}')" class="btn-redeem">Resolve</button>` : ''}</div>`;
+                }
+            });
+        });
+    }
+
+    function resolve(id, p) {
+        db.ref('reports/'+id).update({status:'resolved'});
+        db.ref('users/'+p+'/points').transaction(v=>(v||0)+100);
+    }
+</script>
+</body>
+</html>
